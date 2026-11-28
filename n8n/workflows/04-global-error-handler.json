@@ -1,0 +1,49 @@
+{
+  "name": "Handle workflow errors",
+  "nodes": [
+    {
+      "id": "err-trigger-1",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "err-noop-1",
+      "name": "Capture error payload",
+      "notes": "Global error handler for unattended procurement/warehouse workflows (keep-alive, Telegram bot).",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Capture error payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Moscow",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

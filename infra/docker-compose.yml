@@ -1,0 +1,100 @@
+services:
+  # Optional Shadowsocks HTTP egress proxy for regions where Telegram/Gemini APIs need routing.
+  # Enable via: docker compose --profile proxy up -d
+  n8n-proxy:
+    profiles: ["proxy"]
+    image: ghcr.io/shadowsocks/sslocal-rust:latest
+    container_name: n8n-proxy
+    restart: unless-stopped
+    volumes:
+      - ./ss-config.json:/etc/shadowsocks-rust/config.json:ro
+    mem_limit: 64m
+    cpus: "0.2"
+    networks:
+      - default
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    mem_limit: 768m
+    cpus: "0.7"
+    environment:
+      - N8N_HOST=${N8N_HOST:-n8n.example.com}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=${WEBHOOK_URL:-https://n8n.example.com/}
+      - N8N_PROXY_HOPS=1
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Europe/Moscow}
+      - TZ=${TZ:-Europe/Moscow}
+      - NODE_OPTIONS=--max-old-space-size=512
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      - DB_SQLITE_VACUUM_ON_STARTUP=true
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_VERSION_NOTIFICATIONS_ENABLED=false
+      - N8N_VERSION_NOTIFICATIONS_WHATS_NEW_ENABLED=false
+      - N8N_HIRING_BANNER_ENABLED=false
+      - NODE_USE_ENV_PROXY=1
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - http_proxy=${HTTP_PROXY:-}
+      - https_proxy=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1,::1,n8n,n8n-proxy,.local,.internal,.supabase.co,.supabase.com}
+      - no_proxy=${NO_PROXY:-localhost,127.0.0.1,::1,n8n,n8n-proxy,.local,.internal,.supabase.co,.supabase.com}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - default
+      # Uncomment below if sharing a Docker network with an existing Caddy/Nginx reverse proxy:
+      # - reverse_proxy_net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  n8n-tg-poller:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n-tg-poller
+    restart: unless-stopped
+    entrypoint: ["node", "/app/tg-poller.mjs"]
+    env_file:
+      - ../.env
+    environment:
+      - NODE_USE_ENV_PROXY=1
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - http_proxy=${HTTP_PROXY:-}
+      - https_proxy=${HTTPS_PROXY:-}
+      - NO_PROXY=localhost,127.0.0.1,::1,n8n,n8n-proxy
+      - no_proxy=localhost,127.0.0.1,::1,n8n,n8n-proxy
+      - N8N_WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/tg-warehouse-incoming}
+    volumes:
+      - ./tg-poller/tg-poller.mjs:/app/tg-poller.mjs:ro
+    depends_on:
+      - n8n
+    mem_limit: 48m
+    cpus: "0.1"
+    networks:
+      - default
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+volumes:
+  n8n_data:
+
+# Uncomment when attaching to an external reverse-proxy Docker network:
+# networks:
+#   reverse_proxy_net:
+#     external: true

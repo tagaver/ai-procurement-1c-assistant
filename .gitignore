@@ -1,0 +1,17 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+infra/ss-config.json
+
+# Backups, logs, OS & runtime files
+*.bak
+*.bak*
+*.log
+*.sqlite
+*.db
+.DS_Store
+Thumbs.db
+desktop.ini
+node_modules/
+scratch/

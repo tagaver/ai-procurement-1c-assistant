@@ -1,0 +1,120 @@
+{
+  "name": "Ping Supabase keep-alive",
+  "nodes": [
+    {
+      "id": "sched-1",
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "supa-record-ping-1",
+      "name": "Record keep-alive ping",
+      "notes": "Writes a keep-alive row to public.keepalive_pings and retains only the latest 100 rows via service_role RPC every 6 hours to prevent Supabase Free-tier auto-pausing.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://<YOUR_SUPABASE_PROJECT_REF>.supabase.co/rest/v1/rpc/record_keepalive_ping",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { p_source: 'n8n-schedule-6h', p_keep_last: 100 } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_WITH_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "supa-ping-1",
+      "name": "Call Supabase health_ping",
+      "notes": "Verifies public anon PostgREST read path via public.health_ping() right after recording the keep-alive ping.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        740,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://<YOUR_SUPABASE_PROJECT_REF>.supabase.co/rest/v1/rpc/health_ping",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_SUPABASE_ANON_HEADER_CREDENTIAL_ID",
+          "name": "Supabase Publishable Key (Keep-Alive)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 6 hours": {
+      "main": [
+        [
+          {
+            "node": "Record keep-alive ping",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record keep-alive ping": {
+      "main": [
+        [
+          {
+            "node": "Call Supabase health_ping",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "REPLACE_WITH_ERROR_WORKFLOW_ID",
+    "timezone": "Europe/Moscow",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

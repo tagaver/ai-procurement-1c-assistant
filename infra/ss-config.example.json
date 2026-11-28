@@ -1,0 +1,15 @@
+{
+  "server": "<YOUR_SS_SERVER_HOST>",
+  "server_port": 8388,
+  "password": "<YOUR_SS_PASSWORD>",
+  "method": "chacha20-ietf-poly1305",
+  "timeout": 300,
+  "locals": [
+    {
+      "protocol": "http",
+      "local_address": "0.0.0.0",
+      "local_port": 8080,
+      "mode": "tcp_only"
+    }
+  ]
+}

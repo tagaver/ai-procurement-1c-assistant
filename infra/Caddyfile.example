@@ -1,0 +1,8 @@
+# Example Caddy v2 configuration for publishing n8n UI & Webhooks over HTTPS.
+# flush_interval -1 keeps Server-Sent Events (SSE) / streaming responsive in the n8n UI.
+
+n8n.example.com {
+    reverse_proxy n8n:5678 {
+        flush_interval -1
+    }
+}

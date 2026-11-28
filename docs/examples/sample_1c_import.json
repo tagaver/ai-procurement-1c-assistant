@@ -1,0 +1,73 @@
+{
+  "db_record_id": 14,
+  "schema_version": "1c-ut11-import/v1",
+  "generated_at": "2026-11-28T11:15:00.000Z",
+  "document": {
+    "doc_type": "Счёт на оплату",
+    "doc_number": "СК-4821",
+    "doc_date": "2026-11-28",
+    "currency": "RUB",
+    "total_amount": 48650,
+    "total_vat": 8108.33
+  },
+  "counterparty": {
+    "name": "ООО \"СтройЭлектроКомплект\"",
+    "inn": "7701234567",
+    "kpp": "770101001"
+  },
+  "audit": {
+    "status": "needs_review",
+    "matched_count": 2,
+    "review_count": 1,
+    "unmatched_count": 0,
+    "avg_confidence": 0.7812,
+    "warnings": [
+      "Отличие единиц измерения: стр.3: в док. \"упак\", в 1С \"шт\" (SOP-03)",
+      "Сумма 30 000–150 000 ₽: по SOP-04 нужна виза финконтролёра и 2 альтернативных КП."
+    ]
+  },
+  "tabular_part_goods": [
+    {
+      "line_no": 1,
+      "code_1c": "00-00001001",
+      "article_1c": "VVG-LS-3x2.5",
+      "name_1c": "Кабель силовой ВВГнг(А)-LS 3х2,5 ок(N,PE)-0,66 ГОСТ",
+      "unit_1c": "м",
+      "raw_name": "Каб ВВГнг-LS 3х2,5 плоский ГОСТ",
+      "qty": 300,
+      "price": 115.5,
+      "vat_rate": 20,
+      "line_total": 34650,
+      "match_status": "matched",
+      "confidence": 0.8942
+    },
+    {
+      "line_no": 2,
+      "code_1c": "00-00001014",
+      "article_1c": "FOAM-PRO-750",
+      "name_1c": "Пена монтажная полиуретановая профессиональная всесезонная 750 мл",
+      "unit_1c": "шт",
+      "raw_name": "Монтажная пена PRO всесез. 750мл",
+      "qty": 20,
+      "price": 450,
+      "vat_rate": 20,
+      "line_total": 9000,
+      "match_status": "matched",
+      "confidence": 0.8165
+    },
+    {
+      "line_no": 3,
+      "code_1c": "00-00001011",
+      "article_1c": "DOWEL-NAIL-6x40",
+      "name_1c": "Дюбель-гвоздь 6х40 мм с потайной манжетой (нейлон/сталь)",
+      "unit_1c": "шт",
+      "raw_name": "Быстрый монтаж 6*40 потай (коробка)",
+      "qty": 5,
+      "price": 1000,
+      "vat_rate": 20,
+      "line_total": 5000,
+      "match_status": "needs_review",
+      "confidence": 0.6329
+    }
+  ]
+}

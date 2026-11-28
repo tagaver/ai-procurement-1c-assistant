@@ -1,0 +1,1506 @@
+{
+  "name": "Receive Telegram messages (via poller)",
+  "nodes": [
+    {
+      "id": "wh-tg-1",
+      "name": "Receive Telegram update",
+      "webhookId": "tg-warehouse-incoming",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        120,
+        420
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tg-warehouse-incoming",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_TG_WEBHOOK_SECRET_CREDENTIAL_ID",
+          "name": "Telegram Poller Webhook Secret"
+        }
+      }
+    },
+    {
+      "id": "ack-202",
+      "name": "Acknowledge update (202)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        340,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, accepted: true } }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "if-human-1",
+      "name": "Filter human messages",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "human-chat-check",
+              "leftValue": "={{ Boolean($('Receive Telegram update').item.json.body?.message?.chat?.id) && !$('Receive Telegram update').item.json.body?.message?.from?.is_bot }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "switch-route-1",
+      "name": "Route request type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        780,
+        420
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Start or Help",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cmd-start-help",
+                    "leftValue": "={{ /^\\/(start|help)\\b/i.test(($('Receive Telegram update').item.json.body.message.text || '').trim()) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Catalog 1C",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cmd-catalog",
+                    "leftValue": "={{ /^\\/(catalog|справочник)\\b/i.test(($('Receive Telegram update').item.json.body.message.text || '').trim()) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "History",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cmd-history",
+                    "leftValue": "={{ /^\\/(history|история)\\b/i.test(($('Receive Telegram update').item.json.body.message.text || '').trim()) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "outputKey": "Document or Photo",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "has-attachment",
+                    "leftValue": "={{ Boolean(($('Receive Telegram update').item.json.body.message.photo && $('Receive Telegram update').item.json.body.message.photo.length > 0) || $('Receive Telegram update').item.json.body.message.document?.file_id) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "RAG Consultant",
+          "ignoreCase": true
+        }
+      }
+    },
+    {
+      "id": "tg-welcome-1",
+      "name": "Send welcome and help",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        1080,
+        60
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Receive Telegram update').item.json.body.message.chat.id }}",
+        "text": "👋 Привет! Я AI-помощник отдела закупок и склада (Gemini 4 Hydrogen + Supabase pgvector).\n\nЧто я умею:\n1️⃣ Разбор первички под 1С: пришлите фото (JPG/PNG/WebP) или PDF счёта, УПД или ТОРГ-12 — извлеку реквизиты и позиции, сопоставлю со справочником 1С, проверю по регламентам и верну готовый JSON для импорта в 1С.\n2️⃣ Консультант по регламентам (RAG): задайте любой вопрос текстом (например: «Что делать при пересортице?», «Как хранить монтажную пену?», «Какой лимит согласования на 80 000 руб?»).\n\nКоманды:\n• /catalog — показать справочник номенклатуры 1С\n• /history — последние 5 разобранных документов\n• /help — эта справка",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "ae251514-02d4-486d-b77b-f283fa1596eb"
+    },
+    {
+      "id": "supa-cat-1",
+      "name": "Fetch 1C catalog",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        1080,
+        220
+      ],
+      "parameters": {
+        "authentication": "secretKey",
+        "resource": "row",
+        "operation": "getAll",
+        "tableId": "nomenclature_1c",
+        "returnAll": true
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_WITH_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "code-cat-1",
+      "name": "Format 1C catalog",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map(i => i.json).sort((a, b) => String(a.code_1c).localeCompare(String(b.code_1c)));\nconst chatId = $('Receive Telegram update').first().json.body.message.chat.id;\nconst byCat = {};\nfor (const r of rows) {\n  const cat = r.category || 'Прочее';\n  (byCat[cat] ??= []).push(r);\n}\nconst lines = [`📚 Справочник номенклатуры 1С (${rows.length} позиций):\\n`];\nfor (const [cat, items] of Object.entries(byCat)) {\n  lines.push(`▸ ${cat} (${items.length})`);\n  for (const it of items) {\n    lines.push(`  • ${it.code_1c} [${it.article}] — ${it.name} (${it.unit})`);\n  }\n  lines.push('');\n}\nlet text = lines.join('\\n').trim();\nif (text.length > 4000) text = text.slice(0, 3980) + '\\n...';\nreturn [{ json: { chatId, text } }];"
+      }
+    },
+    {
+      "id": "tg-cat-1",
+      "name": "Send 1C catalog",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        1520,
+        220
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "5526e31a-a429-4186-be60-a7572fedadca"
+    },
+    {
+      "id": "http-hist-1",
+      "name": "Fetch recent documents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        1080,
+        380
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://<YOUR_SUPABASE_PROJECT_REF>.supabase.co/rest/v1/parsed_documents?select=id,doc_type,doc_number,doc_date,supplier_name,total_amount,currency,status,avg_confidence,created_at&telegram_chat_id=eq.\" + $('Receive Telegram update').item.json.body.message.chat.id + \"&order=created_at.desc&limit=5\" }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_WITH_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "code-hist-1",
+      "name": "Format document history",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        380
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const chatId = $('Receive Telegram update').first().json.body.message.chat.id;\nconst body = $input.first().json?.body;\nconst rows = Array.isArray(body) ? body : [];\nif (rows.length === 0) {\n  return [{ json: { chatId, text: '📭 История пуста. Отправьте мне фото или PDF счёта/УПД/ТОРГ-12 для разбора под 1С.' } }];\n}\nconst lines = ['🗂 Последние разобранные документы:\\n'];\nfor (const r of rows) {\n  const conf = r.avg_confidence !== null && r.avg_confidence !== undefined ? Math.round(Number(r.avg_confidence) * 100) + '%' : '—';\n  const amt = r.total_amount !== null && r.total_amount !== undefined ? Number(r.total_amount).toFixed(2) + ' ' + (r.currency || 'RUB') : '—';\n  lines.push(`#${r.id} | ${r.doc_type} ${r.doc_number ? '№' + r.doc_number : ''} (${r.doc_date || 'без даты'})\\n   Поставщик: ${r.supplier_name || '—'} | ${amt}\\n   Статус: ${r.status} (совпадение ${conf})`);\n}\nreturn [{ json: { chatId, text: lines.join('\\n\\n').slice(0, 4000) } }];"
+      }
+    },
+    {
+      "id": "tg-hist-1",
+      "name": "Send history",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        1520,
+        380
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "8a69f841-dc57-4271-a5b8-2b64a050a5be"
+    },
+    {
+      "id": "tg-typ-doc",
+      "name": "Send typing (doc)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1080,
+        560
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendChatAction",
+        "chatId": "={{ $('Receive Telegram update').item.json.body.message.chat.id }}",
+        "action": "typing"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "c7aa48f3-a511-459d-8ee3-344bbbc9e65e"
+    },
+    {
+      "id": "tg-notify-doc",
+      "name": "Notify parsing started",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        1300,
+        560
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Receive Telegram update').item.json.body.message.chat.id }}",
+        "text": "⏳ Принял документ, распознаю через Gemini 4 Hydrogen и сверяю со справочником 1С...",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "ffa05281-61dd-412c-ac07-b54a12cc2c75"
+    },
+    {
+      "id": "tg-get-file",
+      "name": "Download Telegram file",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        1520,
+        560
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ $('Receive Telegram update').item.json.body.message.document?.file_id || $('Receive Telegram update').item.json.body.message.photo[$('Receive Telegram update').item.json.body.message.photo.length - 1].file_id }}",
+        "download": true,
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "0d9d49a9-10f4-4a07-87c2-c2578de5d1c6"
+    },
+    {
+      "id": "code-vision-payload",
+      "name": "Build Gemini Vision payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        1740,
+        540
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const msg = $('Receive Telegram update').first().json.body.message;\nconst bin = $input.first().binary?.data;\nif (!bin) {\n  throw new Error('Не удалось прочитать бинарный файл из Telegram.');\n}\nconst buf = await this.helpers.getBinaryDataBuffer(0, 'data');\nif (!buf || buf.length === 0) {\n  throw new Error('Файл пустой.');\n}\nif (buf.length > 15 * 1024 * 1024) {\n  throw new Error('Файл больше 15 МБ. Пожалуйста, отправьте сжатый PDF или фото.');\n}\n\nlet mime = (msg.document?.mime_type || bin.mimeType || '').toLowerCase().split(';')[0].trim();\nconst fileName = (msg.document?.file_name || bin.fileName || '').toLowerCase();\nif (!mime || mime === 'application/octet-stream') {\n  if (fileName.endsWith('.pdf')) mime = 'application/pdf';\n  else if (fileName.endsWith('.png')) mime = 'image/png';\n  else if (fileName.endsWith('.webp')) mime = 'image/webp';\n  else if (fileName.endsWith('.jpg') || fileName.endsWith('.jpeg') || (msg.photo && msg.photo.length > 0)) mime = 'image/jpeg';\n}\nif (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(mime)) {\n  throw new Error(`Формат ${mime || fileName || 'файла'} пока не поддерживается. Отправьте фото (JPG/PNG/WebP) или PDF.`);\n}\n\nconst caption = (msg.caption || '').trim();\nconst prompt = [\n  'Ты — эксперт бухгалтерского и складского учёта РФ (1С:УТ 11 / 1С:Бухгалтерия).',\n  'Проанализируй прикреплённый первичный документ (Счёт на оплату, УПД, ТОРГ-12 или накладную) и извлеки ВСЕ реквизиты и товарные позиции строго по JSON-схеме.',\n  'Правила:',\n  '1) doc_date верни строго в формате YYYY-MM-DD (если даты нет, пустая строка).',\n  '2) supplier_inn — только цифры (10 или 12 цифр), без пробелов.',\n  '3) Для каждой позиции извлеки точное наименование из документа (raw_name), артикул/код если есть (article), количество (qty), единицу измерения (unit: шт, м, рул, пар, кг, упак и т.д.), цену за единицу (price), ставку НДС числом (vat_rate: 20, 10 или 0), сумму по строке (line_total).',\n  '4) Не придумывай отсутствующие позиции. Если документ нечитаемый или это не первичка, верни items: [] и опиши причину в document_notes.',\n  caption ? ('Комментарий пользователя: ' + caption) : ''\n].filter(Boolean).join('\\n');\n\nconst requestBody = {\n  contents: [\n    {\n      parts: [\n        { text: prompt },\n        {\n          inlineData: {\n            mimeType: mime,\n            data: buf.toString('base64')\n          }\n        }\n      ]\n    }\n  ],\n  generationConfig: {\n    temperature: 0.1,\n    responseMimeType: 'application/json',\n    responseSchema: {\n      type: 'OBJECT',\n      properties: {\n        doc_type: { type: 'STRING' },\n        doc_number: { type: 'STRING' },\n        doc_date: { type: 'STRING' },\n        supplier_name: { type: 'STRING' },\n        supplier_inn: { type: 'STRING' },\n        supplier_kpp: { type: 'STRING' },\n        currency: { type: 'STRING' },\n        total_amount: { type: 'NUMBER' },\n        total_vat: { type: 'NUMBER' },\n        document_notes: { type: 'STRING' },\n        items: {\n          type: 'ARRAY',\n          items: {\n            type: 'OBJECT',\n            properties: {\n              line_no: { type: 'INTEGER' },\n              raw_name: { type: 'STRING' },\n              article: { type: 'STRING' },\n              qty: { type: 'NUMBER' },\n              unit: { type: 'STRING' },\n              price: { type: 'NUMBER' },\n              vat_rate: { type: 'NUMBER' },\n              line_total: { type: 'NUMBER' }\n            },\n            required: ['raw_name', 'qty']\n          }\n        }\n      },\n      required: ['doc_type', 'items']\n    }\n  }\n};\n\nreturn [{\n  json: {\n    mimeType: mime,\n    fileName: msg.document?.file_name || bin.fileName || 'document',\n    requestBody\n  }\n}];"
+      }
+    },
+    {
+      "id": "http-gemini-vision",
+      "name": "Parse document via Gemini 4 Hydrogen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        1960,
+        540
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini (Hydrogen / Embeddings)"
+        }
+      }
+    },
+    {
+      "id": "code-extract-items",
+      "name": "Extract & expand line items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "continueErrorOutput",
+      "position": [
+        2180,
+        540
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rawText = $input.first().json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';\nlet parsed;\ntry {\n  parsed = JSON.parse(rawText);\n} catch (e) {\n  throw new Error('Gemini вернул некорректный JSON: ' + rawText.slice(0, 120));\n}\n\nconst header = {\n  doc_type: String(parsed.doc_type || 'Прочее').trim(),\n  doc_number: String(parsed.doc_number || '').trim(),\n  doc_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(parsed.doc_date || '').trim()) ? String(parsed.doc_date).trim() : null,\n  supplier_name: String(parsed.supplier_name || '').trim(),\n  supplier_inn: String(parsed.supplier_inn || '').replace(/\\D/g, ''),\n  supplier_kpp: String(parsed.supplier_kpp || '').replace(/\\D/g, ''),\n  currency: String(parsed.currency || 'RUB').trim() || 'RUB',\n  total_amount: Number.isFinite(Number(parsed.total_amount)) ? Number(parsed.total_amount) : null,\n  total_vat: Number.isFinite(Number(parsed.total_vat)) ? Number(parsed.total_vat) : null,\n  document_notes: String(parsed.document_notes || '').trim(),\n};\n\nconst items = Array.isArray(parsed.items) ? parsed.items : [];\nif (items.length === 0) {\n  return [{\n    json: {\n      has_items: false,\n      header,\n      search_query: '',\n      item: null\n    }\n  }];\n}\n\nreturn items.map((it, idx) => {\n  const rawName = String(it.raw_name || '').trim();\n  const article = String(it.article || '').trim();\n  const searchQuery = [article, rawName].filter(Boolean).join(' ').trim() || 'товар';\n  return {\n    json: {\n      has_items: true,\n      header,\n      search_query: searchQuery,\n      item: {\n        line_no: Number(it.line_no) || (idx + 1),\n        raw_name: rawName,\n        article,\n        qty: Number(it.qty) || 0,\n        unit: String(it.unit || '').trim(),\n        price: Number.isFinite(Number(it.price)) ? Number(it.price) : null,\n        vat_rate: Number.isFinite(Number(it.vat_rate)) ? Number(it.vat_rate) : null,\n        line_total: Number.isFinite(Number(it.line_total)) ? Number(it.line_total) : null,\n      }\n    }\n  };\n});"
+      }
+    },
+    {
+      "id": "if-has-items",
+      "name": "Has parsed items",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-items-true",
+              "leftValue": "={{ $json.has_items === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "http-emb-item",
+      "name": "Embed line item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        2640,
+        480
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { content: { parts: [{ text: $json.search_query }] } } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini (Hydrogen / Embeddings)"
+        }
+      }
+    },
+    {
+      "id": "http-match-1c",
+      "name": "Match 1C nomenclature RPC",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        2860,
+        480
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://<YOUR_SUPABASE_PROJECT_REF>.supabase.co/rest/v1/rpc/match_nomenclature_1c",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { query_text: $('Extract & expand line items').item.json.search_query, query_embedding: JSON.stringify($json.embedding.values), match_count: 3 } }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_WITH_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "code-agg-1c",
+      "name": "Aggregate 1C report & JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        480
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const msg = $('Receive Telegram update').first().json.body.message;\nconst chatId = msg.chat.id;\nconst username = msg.from?.username || msg.from?.first_name || 'unknown';\nconst lineInputs = $('Extract & expand line items').all();\nconst rpcResponses = $input.all();\nconst header = lineInputs[0].json.header;\n\nconst esc = (s) => String(s ?? '')\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nconst matchedItems = [];\nlet matchedCount = 0;\nlet reviewCount = 0;\nlet unmatchedCount = 0;\nlet confSum = 0;\nlet linesSum = 0;\nconst unitWarnings = [];\n\nfor (let i = 0; i < lineInputs.length; i++) {\n  const it = lineInputs[i].json.item;\n  const body = rpcResponses[i]?.json?.body;\n  const candidates = Array.isArray(body) ? body : [];\n  const top = candidates[0] || null;\n  const score = top ? Number(top.combined_score || 0) : 0;\n  confSum += score;\n\n  let matchStatus = 'unmatched';\n  let icon = '❌';\n  if (score >= 0.72) {\n    matchStatus = 'matched';\n    icon = '✅';\n    matchedCount++;\n  } else if (score >= 0.55) {\n    matchStatus = 'needs_review';\n    icon = '⚠️';\n    reviewCount++;\n  } else {\n    unmatchedCount++;\n  }\n\n  const lineTotal = it.line_total !== null\n    ? it.line_total\n    : (it.price !== null ? Number((it.qty * it.price).toFixed(2)) : 0);\n  linesSum += lineTotal;\n\n  if (top && it.unit && top.unit && it.unit.toLowerCase() !== top.unit.toLowerCase()) {\n    unitWarnings.push(`стр.${it.line_no}: в док. \"${it.unit}\", в 1С \"${top.unit}\" (SOP-03)`);\n  }\n\n  matchedItems.push({\n    line_no: it.line_no,\n    raw_name: it.raw_name,\n    raw_article: it.article || null,\n    qty: it.qty,\n    unit: it.unit || null,\n    price: it.price,\n    vat_rate: it.vat_rate,\n    line_total: lineTotal,\n    match_status: matchStatus,\n    icon,\n    confidence: Number(score.toFixed(4)),\n    matched_1c: top ? {\n      code_1c: top.code_1c,\n      article: top.article,\n      name: top.name,\n      unit: top.unit,\n      vat_rate: top.vat_rate,\n      category: top.category\n    } : null\n  });\n}\n\nconst avgConf = lineInputs.length > 0 ? Number((confSum / lineInputs.length).toFixed(4)) : 0;\nconst effectiveTotal = header.total_amount !== null ? header.total_amount : Number(linesSum.toFixed(2));\nconst overallStatus = unmatchedCount === 0 && reviewCount === 0 ? 'ready_for_1c' : 'needs_review';\n\nconst auditNotes = [];\nif (!header.supplier_inn || ![10, 12].includes(header.supplier_inn.length)) {\n  auditNotes.push('ИНН поставщика не распознан или некорректен (проверьте по SOP-07).');\n}\nif (header.total_amount !== null && linesSum > 0 && Math.abs(header.total_amount - linesSum) > 1.0) {\n  auditNotes.push(`Расхождение суммы: итог в документе ${header.total_amount.toFixed(2)}, сумма строк ${linesSum.toFixed(2)} (SOP-07).`);\n}\nif (unitWarnings.length > 0) {\n  auditNotes.push('Отличие единиц измерения: ' + unitWarnings.slice(0, 3).join('; '));\n}\nif (effectiveTotal > 150000) {\n  auditNotes.push('Сумма > 150 000 ₽: по SOP-04 нужен тендер (мин. 3 КП) и виза гендиректора.');\n} else if (effectiveTotal > 30000) {\n  auditNotes.push('Сумма 30 000–150 000 ₽: по SOP-04 нужна виза финконтролёра и 2 альтернативных КП.');\n}\nif (header.document_notes) {\n  auditNotes.push(header.document_notes);\n}\n\nconst payload_1c = {\n  schema_version: '1c-ut11-import/v1',\n  generated_at: new Date().toISOString(),\n  document: {\n    doc_type: header.doc_type,\n    doc_number: header.doc_number || null,\n    doc_date: header.doc_date,\n    currency: header.currency,\n    total_amount: effectiveTotal,\n    total_vat: header.total_vat\n  },\n  counterparty: {\n    name: header.supplier_name || null,\n    inn: header.supplier_inn || null,\n    kpp: header.supplier_kpp || null\n  },\n  audit: {\n    status: overallStatus,\n    matched_count: matchedCount,\n    review_count: reviewCount,\n    unmatched_count: unmatchedCount,\n    avg_confidence: avgConf,\n    warnings: auditNotes\n  },\n  tabular_part_goods: matchedItems.map(m => ({\n    line_no: m.line_no,\n    code_1c: m.matched_1c?.code_1c || null,\n    article_1c: m.matched_1c?.article || null,\n    name_1c: m.matched_1c?.name || null,\n    unit_1c: m.matched_1c?.unit || m.unit,\n    raw_name: m.raw_name,\n    qty: m.qty,\n    price: m.price,\n    vat_rate: m.vat_rate ?? m.matched_1c?.vat_rate ?? 20,\n    line_total: m.line_total,\n    match_status: m.match_status,\n    confidence: m.confidence\n  }))\n};\n\nconst linesPreview = matchedItems.slice(0, 12).map(m => {\n  const c1 = m.matched_1c\n    ? `→ <code>${esc(m.matched_1c.code_1c)}</code> ${esc(m.matched_1c.name)} (${Math.round(m.confidence * 100)}%)`\n    : '→ <i>не найдено в справочнике 1С</i>';\n  return `${m.icon} <b>${m.line_no}.</b> ${esc(m.raw_name)} — ${m.qty} ${esc(m.unit || '')} × ${m.price ?? '—'}\\n   ${c1}`;\n});\nif (matchedItems.length > 12) {\n  linesPreview.push(`<i>... и ещё ${matchedItems.length - 12} поз. (все в JSON-файле)</i>`);\n}\n\nlet html = [\n  `📄 <b>Разбор первички для 1С: ${esc(header.doc_type)} ${header.doc_number ? '№ ' + esc(header.doc_number) : ''}</b>`,\n  `📅 Дата: ${esc(header.doc_date || 'не указана')} | 💰 Итого: <b>${effectiveTotal.toFixed(2)} ${esc(header.currency)}</b>`,\n  `🏢 Поставщик: ${esc(header.supplier_name || 'не распознан')}${header.supplier_inn ? ' (ИНН ' + esc(header.supplier_inn) + ')' : ''}`,\n  `📊 Сопоставление 1С: ✅ ${matchedCount} | ⚠️ ${reviewCount} | ❌ ${unmatchedCount} (ср. ${Math.round(avgConf * 100)}%)`,\n  '',\n  ...linesPreview,\n  auditNotes.length > 0 ? '\\n🔍 <b>Аудит по регламентам:</b>\\n• ' + auditNotes.map(esc).join('\\n• ') : ''\n].filter(v => v !== undefined && v !== null).join('\\n');\n\nif (html.length > 3950) {\n  html = html.slice(0, 3900) + '\\n... (полные данные в JSON-файле)';\n}\n\nreturn [{\n  json: {\n    chatId,\n    telegram_chat_id: chatId,\n    telegram_username: username,\n    doc_type: header.doc_type,\n    supplier_name: header.supplier_name || null,\n    supplier_inn: header.supplier_inn || null,\n    doc_number: header.doc_number || null,\n    doc_date: header.doc_date,\n    total_amount: effectiveTotal,\n    currency: header.currency,\n    items: matchedItems,\n    payload_1c,\n    status: overallStatus,\n    avg_confidence: avgConf,\n    summary_html: html\n  }\n}];"
+      }
+    },
+    {
+      "id": "supa-save-doc",
+      "name": "Save parsed document",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        3300,
+        480
+      ],
+      "parameters": {
+        "authentication": "secretKey",
+        "resource": "row",
+        "operation": "create",
+        "tableId": "parsed_documents",
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "telegram_chat_id",
+              "fieldValue": "={{ $json.telegram_chat_id }}"
+            },
+            {
+              "fieldId": "telegram_username",
+              "fieldValue": "={{ $json.telegram_username }}"
+            },
+            {
+              "fieldId": "doc_type",
+              "fieldValue": "={{ $json.doc_type }}"
+            },
+            {
+              "fieldId": "supplier_name",
+              "fieldValue": "={{ $json.supplier_name }}"
+            },
+            {
+              "fieldId": "supplier_inn",
+              "fieldValue": "={{ $json.supplier_inn }}"
+            },
+            {
+              "fieldId": "doc_number",
+              "fieldValue": "={{ $json.doc_number }}"
+            },
+            {
+              "fieldId": "doc_date",
+              "fieldValue": "={{ $json.doc_date }}"
+            },
+            {
+              "fieldId": "total_amount",
+              "fieldValue": "={{ $json.total_amount }}"
+            },
+            {
+              "fieldId": "currency",
+              "fieldValue": "={{ $json.currency }}"
+            },
+            {
+              "fieldId": "items",
+              "fieldValue": "={{ $json.items }}"
+            },
+            {
+              "fieldId": "payload_1c",
+              "fieldValue": "={{ $json.payload_1c }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $json.status }}"
+            },
+            {
+              "fieldId": "avg_confidence",
+              "fieldValue": "={{ $json.avg_confidence }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_WITH_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "tg-send-summary",
+      "name": "Send 1C summary",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        3520,
+        480
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Aggregate 1C report & JSON').first().json.chatId }}",
+        "text": "={{ $('Aggregate 1C report & JSON').first().json.summary_html }}",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "9d115061-dcf7-43f8-be42-1bb2ca50cc93"
+    },
+    {
+      "id": "code-attach-json",
+      "name": "Attach 1C JSON file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        480
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const agg = $('Aggregate 1C report & JSON').first().json;\nconst savedId = $('Save parsed document').first().json?.id || null;\nconst payload = {\n  db_record_id: savedId,\n  ...agg.payload_1c\n};\nconst safeNum = String(agg.doc_number || savedId || 'doc').replace(/[^a-zA-Z0-9_-]+/g, '_');\nconst fileName = `1c_import_${safeNum}.json`;\nreturn [{\n  json: {\n    chatId: agg.chatId,\n    caption: `📦 Выгрузка для 1С (ID в БД: ${savedId ?? '—'})`\n  },\n  binary: {\n    data: {\n      data: Buffer.from(JSON.stringify(payload, null, 2), 'utf8').toString('base64'),\n      mimeType: 'application/json',\n      fileName\n    }\n  }\n}];"
+      }
+    },
+    {
+      "id": "tg-send-json",
+      "name": "Send 1C JSON file",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        3960,
+        480
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendDocument",
+        "chatId": "={{ $json.chatId }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.caption }}",
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "90ec0174-4149-4d86-86aa-8222ea43cae7"
+    },
+    {
+      "id": "tg-empty-doc",
+      "name": "Send empty doc notice",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        2640,
+        680
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Receive Telegram update').first().json.body.message.chat.id }}",
+        "text": "={{ '⚠️ Не удалось извлечь товарные позиции из документа. ' + ($json.header?.document_notes || 'Пришлите более чёткое фото или PDF счёта/УПД/ТОРГ-12.') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "8b0d80ff-6ead-4e4c-a3a8-aac6be008be3"
+    },
+    {
+      "id": "tg-doc-err",
+      "name": "Send doc error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        2180,
+        760
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Receive Telegram update').first().json.body.message.chat.id }}",
+        "text": "={{ '❌ Ошибка при обработке документа: ' + ($json.error?.message || $json.message || 'попробуйте отправить файл повторно.') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "7125fbe7-10b3-40a5-9b9e-1f8188b073a2"
+    },
+    {
+      "id": "tg-typ-rag",
+      "name": "Send typing (RAG)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1080,
+        920
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendChatAction",
+        "chatId": "={{ $('Receive Telegram update').item.json.body.message.chat.id }}",
+        "action": "typing"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "7490e13a-2221-4cb3-944f-33a5d8d42a0f"
+    },
+    {
+      "id": "http-emb-rag",
+      "name": "Embed user question",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        1300,
+        920
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { content: { parts: [{ text: $('Receive Telegram update').item.json.body.message.text }] } } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini (Hydrogen / Embeddings)"
+        }
+      }
+    },
+    {
+      "id": "http-search-sop",
+      "name": "Search SOP knowledge base",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        1520,
+        920
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://<YOUR_SUPABASE_PROJECT_REF>.supabase.co/rest/v1/rpc/match_documents",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { query_embedding: JSON.stringify($json.embedding.values), match_count: 4, filter: {} } }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_WITH_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "http-search-sku",
+      "name": "Search 1C catalog context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        1740,
+        920
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://<YOUR_SUPABASE_PROJECT_REF>.supabase.co/rest/v1/rpc/match_nomenclature_1c",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { query_text: $('Receive Telegram update').item.json.body.message.text, query_embedding: JSON.stringify($('Embed user question').item.json.embedding.values), match_count: 5 } }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REPLACE_WITH_SUPABASE_CREDENTIAL_ID",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "code-rag-payload",
+      "name": "Build RAG prompt payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        920
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const question = $('Receive Telegram update').first().json.body.message.text || '';\nconst sopRaw = $('Search SOP knowledge base').first().json?.body;\nconst catRaw = $('Search 1C catalog context').first().json?.body;\nconst sops = Array.isArray(sopRaw) ? sopRaw : [];\nconst skus = Array.isArray(catRaw) ? catRaw : [];\n\nconst sopContext = sops.map((d, idx) =>\n  `[${idx + 1}] (${d.metadata?.doc_code || 'SOP'}, релевантность ${Math.round(Number(d.similarity || 0) * 100)}%) ${d.content}`\n).join('\\n\\n');\n\nconst skuContext = skus.map(s =>\n  `• ${s.code_1c} [${s.article}] — ${s.name} (${s.unit}, НДС ${s.vat_rate}%, совпадение ${Math.round(Number(s.combined_score || 0) * 100)}%)`\n).join('\\n');\n\nconst systemPrompt = [\n  'Ты — AI-консультант отдела закупок и склада компании.',\n  'Отвечай на русском языке чётко, по делу и кратко (для Telegram, без громоздкого Markdown).',\n  'Опирайся ТОЛЬКО на приведённые фрагменты корпоративных регламентов (SOP) и справочника номенклатуры 1С. Всегда указывай номер регламента (например, SOP-02) или код 1С (00-00001001).',\n  'Если в предоставленных данных нет точного ответа, честно скажи об этом и предложи обратиться к руководителю отдела закупок.',\n  '',\n  '=== РЕГЛАМЕНТЫ СКЛАДА И ЗАКУПОК ===',\n  sopContext || 'Регламенты не найдены.',\n  '',\n  '=== РЕЛЕВАНТНАЯ НОМЕНКЛАТУРА 1С ===',\n  skuContext || 'Позиции 1С не найдены.'\n].join('\\n');\n\nreturn [{\n  json: {\n    requestBody: {\n      systemInstruction: { parts: [{ text: systemPrompt }] },\n      contents: [{ role: 'user', parts: [{ text: question }] }],\n      generationConfig: { temperature: 0.2, maxOutputTokens: 1500 }\n    }\n  }\n}];"
+      }
+    },
+    {
+      "id": "http-gemini-rag",
+      "name": "Generate RAG answer via Gemini 4 Hydrogen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "position": [
+        2180,
+        920
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini (Hydrogen / Embeddings)"
+        }
+      }
+    },
+    {
+      "id": "tg-send-rag",
+      "name": "Send RAG answer",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        2400,
+        920
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Receive Telegram update').first().json.body.message.chat.id }}",
+        "text": "={{ ($json.candidates?.[0]?.content?.parts?.[0]?.text || 'Не удалось сформировать ответ.').slice(0, 4000) }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "0372eb2f-8179-45ef-977f-21bdf3003bab"
+    },
+    {
+      "id": "tg-rag-err",
+      "name": "Send RAG error",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "position": [
+        1960,
+        1120
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Receive Telegram update').first().json.body.message.chat.id }}",
+        "text": "⚠️ Временная ошибка при обращении к базе знаний или Gemini. Повторите вопрос чуть позже.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_WITH_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram Bot (Warehouse AI)"
+        }
+      },
+      "webhookId": "5ead5f71-d1ee-435f-81d2-f4bda7123fa8"
+    }
+  ],
+  "connections": {
+    "Receive Telegram update": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge update (202)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge update (202)": {
+      "main": [
+        [
+          {
+            "node": "Filter human messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter human messages": {
+      "main": [
+        [
+          {
+            "node": "Route request type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Route request type": {
+      "main": [
+        [
+          {
+            "node": "Send welcome and help",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch 1C catalog",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch recent documents",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send typing (doc)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send typing (RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch 1C catalog": {
+      "main": [
+        [
+          {
+            "node": "Format 1C catalog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format 1C catalog": {
+      "main": [
+        [
+          {
+            "node": "Send 1C catalog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch recent documents": {
+      "main": [
+        [
+          {
+            "node": "Format document history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format document history": {
+      "main": [
+        [
+          {
+            "node": "Send history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send typing (doc)": {
+      "main": [
+        [
+          {
+            "node": "Notify parsing started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify parsing started": {
+      "main": [
+        [
+          {
+            "node": "Download Telegram file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Telegram file": {
+      "main": [
+        [
+          {
+            "node": "Build Gemini Vision payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send doc error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Gemini Vision payload": {
+      "main": [
+        [
+          {
+            "node": "Parse document via Gemini 4 Hydrogen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send doc error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse document via Gemini 4 Hydrogen": {
+      "main": [
+        [
+          {
+            "node": "Extract & expand line items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send doc error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract & expand line items": {
+      "main": [
+        [
+          {
+            "node": "Has parsed items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send doc error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has parsed items": {
+      "main": [
+        [
+          {
+            "node": "Embed line item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send empty doc notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed line item": {
+      "main": [
+        [
+          {
+            "node": "Match 1C nomenclature RPC",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send doc error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match 1C nomenclature RPC": {
+      "main": [
+        [
+          {
+            "node": "Aggregate 1C report & JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send doc error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate 1C report & JSON": {
+      "main": [
+        [
+          {
+            "node": "Save parsed document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save parsed document": {
+      "main": [
+        [
+          {
+            "node": "Send 1C summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send doc error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 1C summary": {
+      "main": [
+        [
+          {
+            "node": "Attach 1C JSON file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach 1C JSON file": {
+      "main": [
+        [
+          {
+            "node": "Send 1C JSON file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send typing (RAG)": {
+      "main": [
+        [
+          {
+            "node": "Embed user question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed user question": {
+      "main": [
+        [
+          {
+            "node": "Search SOP knowledge base",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send RAG error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search SOP knowledge base": {
+      "main": [
+        [
+          {
+            "node": "Search 1C catalog context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send RAG error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search 1C catalog context": {
+      "main": [
+        [
+          {
+            "node": "Build RAG prompt payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send RAG error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build RAG prompt payload": {
+      "main": [
+        [
+          {
+            "node": "Generate RAG answer via Gemini 4 Hydrogen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate RAG answer via Gemini 4 Hydrogen": {
+      "main": [
+        [
+          {
+            "node": "Send RAG answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send RAG error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "REPLACE_WITH_ERROR_WORKFLOW_ID",
+    "timezone": "Europe/Moscow",
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
